@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ky">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Казынаны табуу</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #10283a;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+
+        header {
+            padding: 15px;
+            background: #153d50;
+            border-bottom: 3px solid gold;
+        }
+
+        h1 {
+            color: #ffd84d;
+            margin: 8px
+        }
+
+        #game3d {
+            width: 100%;
+            height: 430px;
+            display: block
+        }
+
+        .panel {
+            max-width: 850px;
+            margin: 15px auto;
+            padding: 20px;
+            background: #183b50;
+            border: 2px solid #e4b83e;
+            border-radius: 18px;
+        }
+
+        .players {
+            display: flex;
+            gap: 12px;
+            justify-content: center
+        }
+
+        .player {
+            flex: 1;
+            padding: 12px;
+            background: #ffffff12;
+            border-radius: 14px;
+        }
+
+        .active {
+            border: 3px solid gold
+        }
+
+        #question {
+            font-size: 22px;
+            color: #ffe49a;
+            margin: 22px 0
+        }
+
+        .answers {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        button {
+            border: 0;
+            border-radius: 12px;
+            padding: 14px;
+            background: #f1c44b;
+            color: #20303a;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #ffe58b
+        }
+
+        button:disabled {
+            cursor: default;
+            opacity: .8
+        }
+
+        #message {
+            font-size: 19px;
+            margin: 18px
+        }
+
+        #next {
+            display: none
+        }
+
+        #result {
+            font-size: 25px;
+            color: gold
+        }
+
+        @media(max-width:500px) {
+            #game3d {
+                height: 330px
+            }
+
+            .answers {
+                grid-template-columns: 1fr
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>🏝️ 3D КАЗЫНАНЫ ТАБУУ 💰</h1>
+        <p>Эки окуучу — бир казына!</p>
+    </header>
+
+    <div id="game3d"></div>
+
+    <div class="panel">
+        <div class="players">
+            <div class="player active" id="p0">
+                <h2>🔵 1-окуучу</h2>
+                <p>Упай: <b id="s0">0</b></p>
+                <p>Кадам: <b id="m0">0</b>/10</p>
+            </div>
+            <div class="player" id="p1">
+                <h2>🔴 2-окуучу</h2>
+                <p>Упай: <b id="s1">0</b></p>
+                <p>Кадам: <b id="m1">0</b>/10</p>
+            </div>
+        </div>
+
+        <h2 id="number">Даярсыңарбы?</h2>
+        <div id="question">Казына силерди күтүп жатат!</div>
+        <div class="answers" id="answers"></div>
+        <div id="message">Оюнду баштагыла!</div>
+        <button id="start" onclick="startGame()">🎮 ОЮНДУ БАШТОО</button>
+        <button id="next" onclick="nextQuestion()">Кийинки суроо ➜</button>
+        <div id="result"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        // ================= 3D ДҮЙНӨ =================
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x8bd9f5);
+        scene.fog = new THREE.Fog(0x8bd9f5, 25, 60);
+
+        const camera = new THREE.PerspectiveCamera(
+            55, window.innerWidth / 430, 0.1, 100
+        );
+        camera.position.set(0, 11, 19);
+        camera.lookAt(0, 1, -1);
+
+        const renderer = new THREE.WebGLRenderer({antialias: true});
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, 430);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById("game3d").appendChild(renderer.domElement);
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x426b39, 2));
+
+        const sunlight = new THREE.DirectionalLight(0xffffff, 2.5);
+        sunlight.position.set(-8, 15, 10);
+        sunlight.castShadow = true;
+        scene.add(sunlight);
+
+        // Жашыл арал
+        const island = new THREE.Mesh(
+            new THREE.CylinderGeometry(11, 12, 2, 64),
+            new THREE.MeshStandardMaterial({color: 0x38a653})
+        );
+        island.position.y = -1;
+        island.receiveShadow = true;
+        scene.add(island);
+
+        // Кум
+        const beach = new THREE.Mesh(
+            new THREE.CylinderGeometry(9.8, 10, 0.3, 64),
+            new THREE.MeshStandardMaterial({color: 0xeacb86})
+        );
+        beach.position.y = 0.05;
+        scene.add(beach);
+
+        // Суу
+        const water = new THREE.Mesh(
+            new THREE.CircleGeometry(30, 64),
+            new THREE.MeshStandardMaterial({color: 0x168bc2})
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = -2.1;
+        scene.add(water);
+
+        // Пальмалар
+        function palm(x, z) {
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(.16, .28, 3.5, 8),
+                new THREE.MeshStandardMaterial({color: 0x89542b})
+            );
+            trunk.position.set(x, 1.8, z);
+            trunk.rotation.z = -.12;
+            scene.add(trunk);
+
+            for (let i = 0; i < 7; i++) {
+                const leaf = new THREE.Mesh(
+                    new THREE.ConeGeometry(.35, 2.7, 7),
+                    new THREE.MeshStandardMaterial({color: 0x16843d})
+                );
+                leaf.position.set(x, 3.5, z);
+                leaf.rotation.z = Math.PI / 2;
+                leaf.rotation.y = i * Math.PI / 3.5;
+                scene.add(leaf);
+            }
+        }
+        palm(-8, -4); palm(8, -4);
+        palm(-8, 5); palm(8, 5);
+
+        // Жол
+        const path = new THREE.Mesh(
+            new THREE.BoxGeometry(7, .12, 15),
+            new THREE.MeshStandardMaterial({color: 0xd6ae69})
+        );
+        path.position.set(0, .18, 0);
+        scene.add(path);
+
+        // Жол белгилери
+        for (let i = 0; i < 10; i++) {
+            const mark = new THREE.Mesh(
+                new THREE.BoxGeometry(6, .03, .06),
+                new THREE.MeshStandardMaterial({color: 0xffe4a1})
+            );
+            mark.position.set(0, .26, 6 - i * 1.3);
+            scene.add(mark);
+        }
+
+        // ================= КАЗЫНА =================
+
+        const chest = new THREE.Group();
+        const wood = new THREE.MeshStandardMaterial({color: 0x854414});
+        const gold = new THREE.MeshStandardMaterial({
+            color: 0xffd700, metalness: .7, roughness: .25
+        });
+
+        const base = new THREE.Mesh(
+            new THREE.BoxGeometry(2.5, 1.4, 1.7), wood
+        );
+        base.position.y = .7;
+        chest.add(base);
+
+        const lidPivot = new THREE.Group();
+        lidPivot.position.set(0, 1.4, -.75);
+
+        const lid = new THREE.Mesh(
+            new THREE.BoxGeometry(2.5, .55, 1.7), gold
+        );
+        lid.position.set(0, .25, .75);
+        lidPivot.add(lid);
+        chest.add(lidPivot);
+
+        const lock = new THREE.Mesh(
+            new THREE.BoxGeometry(.4, .5, .12), gold
+        );
+        lock.position.set(0, .8, .9);
+        chest.add(lock);
+
+        chest.position.set(0, .25, -7);
+        scene.add(chest);
+
+        // Казынанын жаркыроосу
+        const treasureLight = new THREE.PointLight(0xffc928, 0, 9);
+        treasureLight.position.set(0, 3, -7);
+        scene.add(treasureLight);
+
+        // ================= 3D ОКУУЧУЛАР =================
+
+        function makeMaterial(color) {
+            return new THREE.MeshStandardMaterial({color, roughness: .7});
+        }
+
+        function createStudent(color, hairColor) {
+            const root = new THREE.Group();
+            const body = new THREE.Group();
+            root.add(body);
+
+            const skin = makeMaterial(0xffc99d);
+            const shirt = makeMaterial(color);
+            const pants = makeMaterial(0x243d63);
+            const hair = makeMaterial(hairColor);
+            const shoes = makeMaterial(0x252525);
+            const white = makeMaterial(0xffffff);
+            const black = makeMaterial(0x151515);
+
+            // Дене
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(.85, 1.05, .48), shirt
+            );
+            torso.position.y = 1.5;
+            body.add(torso);
+
+            // Баш
+            const head = new THREE.Mesh(
+                new THREE.SphereGeometry(.43, 20, 20), skin
+            );
+            head.position.y = 2.35;
+            body.add(head);
+
+            // Чач
+            const cap = new THREE.Mesh(
+                new THREE.SphereGeometry(.45, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+                hair
+            );
+            cap.position.y = 2.48;
+            body.add(cap);
+
+            // Көздөр
+            for (let x of [-.15, .15]) {
+                const eye = new THREE.Mesh(
+                    new THREE.SphereGeometry(.055, 12, 12), white
+                );
+                eye.position.set(x, 2.38, .38);
+                body.add(eye);
+
+                const pupil = new THREE.Mesh(
+                    new THREE.SphereGeometry(.025, 10, 10), black
+                );
+                pupil.position.set(x, 2.38, .43);
+                body.add(pupil);
+            }
+
+            // Колдор
+            const arms = [];
+            for (let x of [-.53, .53]) {
+                const pivot = new THREE.Group();
+                pivot.position.set(x, 1.85, 0);
+                body.add(pivot);
+
+                const arm = new THREE.Mesh(
+                    new THREE.BoxGeometry(.22, .8, .25), shirt
+                );
+                arm.position.y = -.35;
+                pivot.add(arm);
+
+                const hand = new THREE.Mesh(
+                    new THREE.SphereGeometry(.14, 12, 12), skin
+                );
+                hand.position.y = -.77;
+                pivot.add(hand);
+                arms.push(pivot);
+            }
+
+            // Буттар
+            const legs = [];
+            for (let x of [-.23, .23]) {
+                const pivot = new THREE.Group();
+                pivot.position.set(x, 1, 0);
+                body.add(pivot);
+
+                const leg = new THREE.Mesh(
+                    new THREE.BoxGeometry(.3, .75, .35), pants
+                );
+                leg.position.y = -.35;
+                pivot.add(leg);
+
+                const shoe = new THREE.Mesh(
+                    new THREE.BoxGeometry(.34, .18, .48), shoes
+                );
+                shoe.position.set(0, -.73, .1);
+                pivot.add(shoe);
+                legs.push(pivot);
+            }
+
+            // Рюкзак
+            const bag = new THREE.Mesh(
+                new THREE.BoxGeometry(.65, .7, .25),
+                makeMaterial(0xf0b52b)
+            );
+            bag.position.set(0, 1.55, -.35);
+            body.add(bag);
+
+            root.userData = {body, arms, legs};
+            root.traverse(o => {
+                if (o.isMesh) {o.castShadow = true; o.receiveShadow = true;}
+            });
+            scene.add(root);
+            return root;
+        }
+
+        const students = [
+            createStudent(0x168cff, 0x352016),
+            createStudent(0xe83e52, 0x25152c)
+        ];
+
+        // Эки өзүнчө жол
+        students[0].position.set(-2, 0, 6);
+        students[1].position.set(2, 0, 6);
+
+        let runTime = 0;
+
+        function animateStudents() {
+            runTime += .15;
+            students.forEach((student, i) => {
+                const data = student.userData;
+                if (playing && !finished) {
+                    data.legs[0].rotation.x = Math.sin(runTime) * .65;
+                    data.legs[1].rotation.x = -Math.sin(runTime) * .65;
+                    data.arms[0].rotation.x = -Math.sin(runTime) * .5;
+                    data.arms[1].rotation.x = Math.sin(runTime) * .5;
+                } else {
+                    data.legs.forEach(l => l.rotation.x = 0);
+                    data.arms.forEach(a => a.rotation.x = 0);
+                }
+            });
+        }
+
+        // ================= СУРООЛОР =================
+
+        const questions = [
+            ["Кыргызстандын борбору кайсы?", ["Ош", "Бишкек", "Нарын", "Талас"], 1],
+            ["Бир жылда канча ай бар?", ["10", "11", "12", "13"], 2],
+            ["Компьютердин мээси эмне?", ["Монитор", "Процессор", "Чычкан", "Принтер"], 1],
+            ["Кыргызстандын акча бирдиги?", ["Доллар", "Рубль", "Сом", "Евро"], 2],
+            ["Күн кайсы тараптан чыгат?", ["Батыш", "Чыгыш", "Түндүк", "Түштүк"], 1],
+            ["5 + 7 канча?", ["10", "11", "12", "13"], 2],
+            ["Эң чоң океан кайсы?", ["Атлантика", "Тынч", "Индия", "Муз"], 1],
+            ["HTML эмне үчүн колдонулат?", ["Веб-баракча түзүү", "Музыка", "Сүрөт", "Видео"], 0],
+            ["Кыргызстандын мамлекеттик тили?", ["Орус", "Кыргыз", "Англис", "Кытай"], 1],
+            ["Бир суткада канча саат бар?", ["12", "18", "24", "36"], 2],
+            ["Дельфин кандай жаныбар?", ["Балык", "Сүт эмүүчү", "Куш", "Курт"], 1],
+            ["Интернет деген эмне?", ["Компьютердик тармак", "Китеп", "Оюн", "Телевизор"], 0],
+            ["6 × 7 канча?", ["36", "42", "48", "56"], 1],
+            ["Жердин табигый спутниги?", ["Күн", "Ай", "Марс", "Юпитер"], 1],
+            ["Кыргызстандын туусунда эмне бар?", ["Түндүк", "Бүркүт", "Тоолор", "Куш"], 0],
+            ["CSS эмне үчүн керек?", ["Дизайн", "Эсептөө", "Музыка", "Видео"], 0],
+            ["Кыштан кийин кайсы мезгил келет?", ["Жай", "Күз", "Жаз", "Кыш"], 2],
+            ["100дүн жарымы канча?", ["25", "40", "50", "75"], 2],
+            ["Китеп окуу эмнени өстүрөт?", ["Билимди", "Ылдамдыкты", "Күчтү", "Боюн"], 0],
+            ["Маалымат сактоочу түзүлүш?", ["SSD", "Монитор", "Чычкан", "Микрофон"], 0]
+        ];
+
+        let q = 0;
+        let turn = 0;
+        let score = [0, 0];
+        let steps = [0, 0];
+        let playing = false;
+        let finished = false;
+        let answered = false;
+
+        function startGame() {
+            playing = true;
+            document.getElementById("start").style.display = "none";
+            showQuestion();
+        }
+
+        function showQuestion() {
+            answered = false;
+            document.getElementById("number").textContent =
+                "Суроо " + (q + 1) + " / 20";
+
+            document.getElementById("question").textContent =
+                questions[q][0];
+
+            document.getElementById("message").textContent =
+                turn === 0 ? "🔵 1-окуучунун кезеги!" : "🔴 2-окуучунун кезеги!";
+
+            document.getElementById("next").style.display = "none";
+
+            const area = document.getElementById("answers");
+            area.innerHTML = "";
+
+            questions[q][1].forEach((a, i) => {
+                const b = document.createElement("button");
+                b.textContent = ["A", "B", "C", "D"][i] + ". " + a;
+                b.onclick = () => answer(i);
+                area.appendChild(b);
+            });
+            update();
+        }
+
+        function answer(i) {
+            if (answered || finished) return;
+            answered = true;
+
+            const correct = questions[q][2];
+            const buttons = document.querySelectorAll("#answers button");
+
+            buttons.forEach((b, j) => {
+                b.disabled = true;
+                if (j === correct) b.style.background = "#28d66d";
+                if (j === i && i !== correct) b.style.background = "#ef5555";
+            });
+
+            if (i === correct) {
+                score[turn]++;
+                steps[turn]++;
+
+                // Каарман казынага жакындайт
+                students[turn].position.z = 6 - steps[turn] * 1.3;
+
+                document.getElementById("message").textContent =
+                    "🎉 Туура жооп! Окуучу казынага жакындады!";
+            } else {
+                document.getElementById("message").textContent =
+                    "❌ Туура эмес! Кийинки окуучунун кезеги.";
+            }
+
+            update();
+
+            if (steps[turn] >= 10) {
+                win(turn);
+                return;
+            }
+
+            document.getElementById("next").style.display = "inline-block";
+        }
+
+        function update() {
+            for (let i = 0; i < 2; i++) {
+                document.getElementById("s" + i).textContent = score[i];
+                document.getElementById("m" + i).textContent = steps[i];
+                document.getElementById("p" + i).classList.toggle("active", turn === i);
+            }
+        }
+
+        function nextQuestion() {
+            q++;
+            turn = 1 - turn;
+
+            if (q >= questions.length) {
+                endGame();
+                return;
+            }
+            showQuestion();
+        }
+
+        function win(winner) {
+            finished = true;
+            playing = false;
+            document.getElementById("answers").innerHTML = "";
+            document.getElementById("question").textContent = "💰 КАЗЫНА ТАБЫЛДЫ!";
+            document.getElementById("message").textContent =
+                (winner === 0 ? "🔵 1-ОКУУЧУ" : "🔴 2-ОКУУЧУ") + " ЖЕҢДИ!";
+            document.getElementById("result").innerHTML =
+                "🏆 КУТТУКТАЙБЫЗ!<br>🎁 КАЗЫНА СЕНИКИ!<br>⭐ БАА: 5";
+            document.getElementById("next").style.display = "none";
+
+            // Сандык ачылат
+            lidPivot.rotation.x = -1.8;
+            treasureLight.intensity = 4;
+        }
+
+        function endGame() {
+            finished = true;
+            playing = false;
+            document.getElementById("answers").innerHTML = "";
+
+            let winner = score[0] === score[1] ? -1 :
+                score[0] > score[1] ? 0 : 1;
+
+            document.getElementById("question").textContent = "Оюн аяктады!";
+            document.getElementById("message").textContent =
+                winner === -1 ? "🤝 Тең чыгуу!" :
+                    (winner === 0 ? "🔵 1-окуучу" : "🔴 2-окуучу") + " жеңди!";
+
+            document.getElementById("result").innerHTML =
+                winner === -1 ? "🤝 ТЕҢ ЧЫГУУ!" :
+                    "🏆 ЖЕҢҮҮЧҮ!<br>⭐ БАА: 5";
+
+            document.getElementById("next").style.display = "none";
+        }
+
+        // ================= КАМЕРАНЫ БАШКАРУУ =================
+
+        let dragging = false;
+        let lastX = 0;
+
+        renderer.domElement.addEventListener("pointerdown", e => {
+            dragging = true;
+            lastX = e.clientX;
+        });
+        window.addEventListener("pointerup", () => dragging = false);
+
+        window.addEventListener("pointermove", e => {
+            if (!dragging) return;
+            const diff = e.clientX - lastX;
+            camera.position.x -= diff * .025;
+            lastX = e.clientX;
+            camera.lookAt(0, 1, -1);
+        });
+
+        // ================= ӨЛЧӨМ =================
+
+        function resize() {
+            const w = document.getElementById("game3d").clientWidth;
+            const h = document.getElementById("game3d").clientHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+        window.addEventListener("resize", resize);
+
+        // ================= АНИМАЦИЯ =================
+
+        function animate() {
+            requestAnimationFrame(animate);
+            animateStudents();
+
+            chest.rotation.y = Math.sin(Date.now() * .0008) * .06;
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+
+</html>
